@@ -1,5 +1,21 @@
 # CHANGELOG
 
+## 2026-12-30 - report-form-1
+
+### Added
+
+- 設定画面に「報告フォーム（任意）」を追加。奉仕報告用のGoogleフォームのリンク、お名前、立場、グループ名を登録・変更・取り消しできる。
+- リンクを登録した端末の集計画面に「報告フォームを開く」ボタンと備考欄を追加。対象月の数字が入った状態でフォームが開く。送信は本人が行う。
+- `tests/report-form.test.js` を追加（`node --test` で実行、依存追加なし）。
+
+### Data
+
+- `vt_report_form_url` と `vt_report_profile` を追加。どちらもJSONバックアップの対象外。既存キーは変更なし。
+
+### Changed
+
+- `index.html` のJSバージョンクエリ、`js/app.js` 内の `APP_VERSION` / `VT_APP_BUILD` / `VT_APP_VERSION_LABEL`、`sw.js` の `CACHE_VERSION` / `APP_SHELL` を `20261230-reportform1` に同期。
+
 ## 2026-10-19 - motion-1
 
 ### Added
