@@ -1,6 +1,6 @@
 // ==== storage.js ====
 const CAT_LABEL = { main: '野外奉仕', other: 'その他の奉仕' };
-const APP_VERSION = '2026.10.19.motion-1';
+const APP_VERSION = '2026.12.30.report-form-1';
 const BACKUP_SCHEMA_VERSION = 2;
 const SESSION_NORMALIZED_VERSION = 2;
 const VISIT_COUNT_ENABLED_KEY = 'vt_visit_count_enabled';
@@ -489,6 +489,7 @@ function renderSummary() {
   if (reportStatus) reportStatus.textContent = isReported(state.selectedMonth) ? '報告済み' : '未報告';
   if (reportDoneBtn) reportDoneBtn.style.display = isReported(state.selectedMonth) ? 'none' : 'block';
   if (reportUndoBtn) reportUndoBtn.style.display = isReported(state.selectedMonth) ? 'block' : 'none';
+  renderReportFormCard();
 }
 
 function showTab(tab) {
@@ -506,6 +507,7 @@ function showTab(tab) {
     if (annualGoalInput) annualGoalInput.value = state.annualGoal;
     const visitCountEnabledInput = document.getElementById('visit-count-enabled-input');
     if (visitCountEnabledInput) visitCountEnabledInput.checked = visitCountEnabled();
+    renderReportFormSettings();
     updateAppInfo();
   }
   if (prevView && prevView !== tab) vtEnter(document.getElementById('view-' + tab), 0, 6, 200);
@@ -529,6 +531,162 @@ function onVisitCountToggle(checked) {
 function updateAppInfo() {
   const label = document.getElementById('app-version-label');
   if (label) label.textContent = APP_VERSION;
+}
+
+// ==== report-form.js ====
+// 奉仕報告フォーム（Googleフォーム）を、対象月の数字が入った状態で開く。
+// リンクが未登録なら集計画面には何も表示しない。リンクと氏名などは端末内だけに保存し、
+// JSONバックアップには含めない（バックアップを他人に渡したときに漏れるのを防ぐため）。
+const REPORT_FORM_URL_KEY = 'vt_report_form_url';
+const REPORT_PROFILE_KEY = 'vt_report_profile';
+const REPORT_FORM_ORIGIN = 'https://docs.google.com';
+const REPORT_FORM_PATH = '/forms/';
+const REPORT_FORM_URL_MAX = 4000;
+const REPORT_PROFILE_MAX = 50;
+const REPORT_MAX_HOURS = 120;
+const REPORT_MAX_LESSONS = 20;
+const REPORT_ROLE_PUBLISHER = '伝';
+const REPORT_PLACEHOLDERS = ['month', 'main', 'lessons', 'memo', 'name', 'role', 'group'];
+
+// 備考の下書き（月ごと）。保存はせず、アプリを閉じるまで保持する
+const reportMemoDrafts = {};
+
+// 使えるリンクなら { url }、使えないなら { error } を返す
+function checkReportFormUrl(text) {
+  const raw = String(text || '').trim();
+  let url;
+  try {
+    url = new URL(raw);
+  } catch (e) {
+    return { error: 'リンクの形式が正しくありません' };
+  }
+  if (url.origin !== REPORT_FORM_ORIGIN || !url.pathname.startsWith(REPORT_FORM_PATH) || url.username || url.password) {
+    return { error: REPORT_FORM_ORIGIN + REPORT_FORM_PATH + ' で始まるリンクを入力してください' };
+  }
+  if (raw.length > REPORT_FORM_URL_MAX) return { error: 'リンクが長すぎます' };
+  const names = [...url.searchParams.values()].flatMap(v => [...v.matchAll(/\{([^{}]*)\}/g)].map(m => m[1]));
+  const unknown = names.find(name => !REPORT_PLACEHOLDERS.includes(name));
+  if (unknown !== undefined) return { error: '使えない目印があります: {' + unknown + '}' };
+  return { url: raw };
+}
+
+function reportFormUsesMemo(template) {
+  return [...new URL(template).searchParams.values()].some(v => v.includes('{memo}'));
+}
+
+// フォームの選択肢にある整数だけを文字にする。範囲外は空にして、本人にフォーム上で選んでもらう
+function reportChoice(value, min, max) {
+  return Number.isInteger(value) && value >= min && value <= max ? String(value) : '';
+}
+
+function defaultReportMemo(otherMin, role) {
+  const hours = Math.floor(otherMin / 60);
+  return hours > 0 && role !== REPORT_ROLE_PUBLISHER ? '加算時間 ' + hours + '時間' : '';
+}
+
+// 伝道者の時間欄は「参加／不参加」なので、時間数は入れずに本人に選んでもらう
+function buildReportValues({ month, mainMin, lessons, memo, profile }) {
+  return {
+    month: month + '月',
+    main: profile.role === REPORT_ROLE_PUBLISHER ? '' : reportChoice(Math.floor(mainMin / 60), 1, REPORT_MAX_HOURS),
+    lessons: reportChoice(Number(lessons), 0, REPORT_MAX_LESSONS),
+    memo: memo.trim(),
+    name: profile.name,
+    role: profile.role,
+    group: profile.group
+  };
+}
+
+// 目印を値に置き換える。値が空の項目はリンクから外す
+function fillReportFormUrl(template, values) {
+  const url = new URL(template);
+  const parts = [];
+  url.searchParams.forEach((value, key) => {
+    const filled = value.replace(/\{([^{}]*)\}/g, (_, name) => values[name] || '');
+    if (filled !== '' || value === '') parts.push(encodeURIComponent(key) + '=' + encodeURIComponent(filled));
+  });
+  return url.origin + url.pathname + (parts.length ? '?' + parts.join('&') : '');
+}
+
+function loadReportFormUrl() {
+  return checkReportFormUrl(localStorage.getItem(REPORT_FORM_URL_KEY)).url || '';
+}
+
+function normalizeReportProfile(raw) {
+  const text = value => (typeof value === 'string' ? value.trim().slice(0, REPORT_PROFILE_MAX) : '');
+  return { name: text(raw.name), role: text(raw.role), group: text(raw.group) };
+}
+
+function loadReportProfile() {
+  return normalizeReportProfile(loadMap(REPORT_PROFILE_KEY));
+}
+
+function currentReportMemo(monthKey) {
+  if (typeof reportMemoDrafts[monthKey] === 'string') return reportMemoDrafts[monthKey];
+  return defaultReportMemo(window.reportedMinutesForMonth(monthKey, 'other'), loadReportProfile().role);
+}
+
+function onReportMemoInput(value) {
+  reportMemoDrafts[state.selectedMonth] = value;
+}
+
+function renderReportFormCard() {
+  const area = document.getElementById('report-form-area');
+  if (!area) return;
+  const template = loadReportFormUrl();
+  area.style.display = template ? 'block' : 'none';
+  if (!template) return;
+  document.getElementById('report-memo-row').style.display = reportFormUsesMemo(template) ? 'block' : 'none';
+  document.getElementById('report-memo-input').value = currentReportMemo(state.selectedMonth);
+  document.getElementById('report-form-open-btn').textContent = monthShortLabel(state.selectedMonth) + 'の報告フォームを開く';
+}
+
+// 開くだけで、報告済みにはしない。送信できたかどうかをアプリからは確かめられないため
+function openReportForm() {
+  const template = loadReportFormUrl();
+  if (!template) return;
+  const monthKey = state.selectedMonth;
+  const values = buildReportValues({
+    month: parseMonthKey(monthKey).month,
+    mainMin: window.reportedMinutesForMonth(monthKey, 'main'),
+    lessons: getLessonCount(monthKey),
+    memo: currentReportMemo(monthKey),
+    profile: loadReportProfile()
+  });
+  window.open(fillReportFormUrl(template, values), '_blank', 'noopener,noreferrer');
+}
+
+function renderReportFormSettings() {
+  const template = loadReportFormUrl();
+  const profile = loadReportProfile();
+  document.getElementById('report-form-url-input').value = template;
+  document.getElementById('report-name-input').value = profile.name;
+  document.getElementById('report-role-input').value = profile.role;
+  document.getElementById('report-group-input').value = profile.group;
+  document.getElementById('report-form-remove-btn').style.display = template ? 'block' : 'none';
+}
+
+function saveReportFormSettings() {
+  const result = checkReportFormUrl(document.getElementById('report-form-url-input').value);
+  if (result.error) {
+    alert(result.error);
+    return;
+  }
+  localStorage.setItem(REPORT_FORM_URL_KEY, result.url);
+  saveMap(REPORT_PROFILE_KEY, normalizeReportProfile({
+    name: document.getElementById('report-name-input').value,
+    role: document.getElementById('report-role-input').value,
+    group: document.getElementById('report-group-input').value
+  }));
+  renderReportFormSettings();
+  showToast('報告フォームの設定を保存しました');
+}
+
+function removeReportFormUrl() {
+  if (!confirm('報告フォームのリンクを取り消しますか？\n\n奉仕の記録や報告済みの状態は消えません。')) return;
+  localStorage.removeItem(REPORT_FORM_URL_KEY);
+  renderReportFormSettings();
+  showToast('報告フォームのリンクを取り消しました');
 }
 
 // ==== app.js ====
@@ -1252,13 +1410,14 @@ Object.assign(window, {
   changeSelectedMonth, saveLessonCount, markReportDone, unmarkReportDone, openPendingReport, snoozeReportNotice,
   saveGoal, saveAnnualGoal, showTab, hideGoalBanner,
   applyUpdateNow, dismissUpdateBanner, onVisitCountToggle,
+  onReportMemoInput, openReportForm, saveReportFormSettings, removeReportFormUrl,
   deductRows
 });
 
 // ==== app-version.js ====
 // 次回以降の更新では、まずこの2つだけを変更する。
-window.VT_APP_BUILD = '20261019-motion1';
-window.VT_APP_VERSION_LABEL = '2026.10.19.motion-1';
+window.VT_APP_BUILD = '20261230-reportform1';
+window.VT_APP_VERSION_LABEL = '2026.12.30.report-form-1';
 
 // ==== carryover-update.js ====
 // volunteer-tracker carryover + robust update patch
@@ -1801,6 +1960,7 @@ window.VT_APP_VERSION_LABEL = '2026.10.19.motion-1';
     window.otherHours = otherHoursPatched;
     window.allHours = allHoursPatched;
     window.annualHours = annualHoursPatched;
+    window.reportedMinutesForMonth = reportedMinutesForMonth;
 
     mainHours = window.mainHours;
     otherHours = window.otherHours;
