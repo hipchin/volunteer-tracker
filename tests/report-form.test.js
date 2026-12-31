@@ -90,6 +90,16 @@ test('目印のない普通のリンクも使え、備考欄は不要と判定�
   assert.equal(app.reportFormUsesMemo(TEMPLATE), true);
 });
 
+test('自動入力できるリンクかどうかを、目印の有無で判定する', () => {
+  const base = 'https://docs.google.com/forms/d/e/DUMMY/viewform';
+  for (const plain of [base, base + '?usp=sf_link', base + '?usp=pp_url&entry.1=11']) {
+    assert.equal(app.reportFormAutofills(plain), false, plain);
+  }
+  for (const template of [TEMPLATE, base + '?entry.1={month}', base + '?entry.1=%7Bmonth%7D']) {
+    assert.equal(app.reportFormAutofills(template), true, template);
+  }
+});
+
 test('未登録、または保存値が壊れている場合は未設定として扱う', () => {
   assert.equal(app.loadReportFormUrl(), '');
   assert.equal(load({ vt_report_form_url: 'javascript:alert(1)' }).loadReportFormUrl(), '');
