@@ -191,6 +191,8 @@ button, .tab { -webkit-user-select: none; user-select: none; touch-action: manip
 .report-status { padding:12px 16px; font-size:13px; color:#8e8e93; border-top:.5px solid #f2f2f7; }
 .report-field-label { display:block; margin:0 0 6px; font-size:13px; color:#8e8e93; }
 .report-field { display:block; width:100%; box-sizing:border-box; margin:0 0 12px; padding:10px 12px; font:inherit; font-size:16px; color:#1c1c1e; background:#fff; border:0.5px solid #c6c6c8; border-radius:8px; resize:vertical; }
+.report-form-done-text { font-size:16px; font-weight:600; color:#0f6e56; }
+.report-form-reopen { min-height:44px; padding:0; border:none; background:none; font:inherit; font-size:15px; color:#0f6e56; text-decoration:underline; cursor:pointer; }
 .report-field-note { padding:8px 0; font-size:13px; color:#8e8e93; line-height:1.45; }
 .setting-row { padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; border-bottom: 0.5px solid #f2f2f7; }
 .setting-row:last-child { border-bottom: none; }
@@ -409,12 +411,18 @@ button, .tab { -webkit-user-select: none; user-select: none; touch-action: manip
         <div class="report-card-title" id="report-title">奉仕報告</div>
         <div class="report-card-sub" id="report-summary-text">月別の奉仕報告を確認できます。</div>
         <div id="report-form-area" style="display:none;padding:0 16px 8px">
+          <div id="report-form-done" style="display:none">
+            <div class="report-form-done-text" id="report-form-done-text"></div>
+            <button class="report-form-reopen" onclick="reopenReportForm()">再度報告する際はこちら</button>
+          </div>
+          <div id="report-form-body">
           <div id="report-memo-row">
             <label class="report-field-label" for="report-memo-input">備考（フォームに入る内容。書き換えられます）</label>
             <textarea class="report-field" id="report-memo-input" rows="3" maxlength="500" oninput="onReportMemoInput(this.value)"></textarea>
           </div>
           <button class="btn-primary btn-green" id="report-form-open-btn" onclick="openReportForm()">報告フォームを開く</button>
-          <div class="report-field-note">フォームで内容を確認して送信したあと、下の「報告済みにする」を押してください。</div>
+          <div class="report-field-note" id="report-form-note">フォームで内容を確認して送信したあと、下の「報告済みにする」を押してください。</div>
+          </div>
         </div>
         <div style="padding:0 16px 16px">
           <button class="btn-primary btn-green" id="report-done-btn" onclick="markReportDone()">報告済みにする</button>
@@ -517,7 +525,7 @@ button, .tab { -webkit-user-select: none; user-select: none; touch-action: manip
 <div class="notice-overlay" id="report-notice-overlay"><div class="notice-card"><div class="notice-title">📌 奉仕報告の確認</div><div class="notice-msg">先月分の奉仕報告がまだ完了していません。<br><br>集計画面で内容を確認し、<br>レッスン件数を入力してください。</div><div class="notice-actions"><button class="btn-primary btn-green" onclick="openPendingReport()">集計を開く</button><button class="btn-primary btn-gray" onclick="snoozeReportNotice()">あとで</button></div></div></div>
 <div class="goal-overlay" id="goal-overlay" onclick="hideGoalBanner()"><div class="goal-card"><div class="goal-title">🎉目標達成！</div><div class="goal-msg">よく頑張りました！<br>あなたは忠実な良い奴隷です。</div></div></div>
 
-<script src="js/app.js?v=20261231-1"></script>
+<script src="js/app.js?v=20261231-2"></script>
 <script>
 (function(){
   var MIN_STARTUP_DISPLAY_MS = 1300;
