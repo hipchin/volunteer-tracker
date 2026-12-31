@@ -1,6 +1,6 @@
 // ==== storage.js ====
 const CAT_LABEL = { main: '野外奉仕', other: 'その他の奉仕' };
-const APP_VERSION = '2026.12.30.report-form-1';
+const APP_VERSION = '2026.12.31.1';
 const BACKUP_SCHEMA_VERSION = 2;
 const SESSION_NORMALIZED_VERSION = 2;
 const VISIT_COUNT_ENABLED_KEY = 'vt_visit_count_enabled';
@@ -574,6 +574,11 @@ function reportFormUsesMemo(template) {
   return [...new URL(template).searchParams.values()].some(v => v.includes('{memo}'));
 }
 
+// 目印が1つもないリンクは、フォームが開くだけで何も自動入力されない
+function reportFormAutofills(template) {
+  return [...new URL(template).searchParams.values()].some(v => REPORT_PLACEHOLDERS.some(name => v.includes('{' + name + '}')));
+}
+
 // フォームの選択肢にある整数だけを文字にする。範囲外は空にして、本人にフォーム上で選んでもらう
 function reportChoice(value, min, max) {
   return Number.isInteger(value) && value >= min && value <= max ? String(value) : '';
@@ -680,6 +685,9 @@ function saveReportFormSettings() {
   }));
   renderReportFormSettings();
   showToast('報告フォームの設定を保存しました');
+  if (!reportFormAutofills(result.url)) {
+    alert('リンクを保存しました。\n\nこのリンクではフォームは開きますが、数字や名前は自動で入りません。\n自動で入れるには、{month} などの目印が入ったリンクを貼ってください。');
+  }
 }
 
 function removeReportFormUrl() {
@@ -1416,8 +1424,8 @@ Object.assign(window, {
 
 // ==== app-version.js ====
 // 次回以降の更新では、まずこの2つだけを変更する。
-window.VT_APP_BUILD = '20261230-reportform1';
-window.VT_APP_VERSION_LABEL = '2026.12.30.report-form-1';
+window.VT_APP_BUILD = '20261231-1';
+window.VT_APP_VERSION_LABEL = '2026.12.31.1';
 
 // ==== carryover-update.js ====
 // volunteer-tracker carryover + robust update patch

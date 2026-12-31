@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## 2026-12-31 - report-form-2
+
+### Added
+
+- 報告フォームの設定で目印（`{month}` など）のないリンクを保存したとき、数字や名前が自動で入らないことを知らせる表示を追加。リンクの保存自体はできる。保存データの変更はなし。
+
+### Changed
+
+- `index.html` のJSバージョンクエリ、`js/app.js` 内の `APP_VERSION` / `VT_APP_BUILD` / `VT_APP_VERSION_LABEL`、`sw.js` の `CACHE_VERSION` / `APP_SHELL` を `20261231-1` に同期。
+
 ## 2026-12-30 - report-form-1
 
 ### Added
