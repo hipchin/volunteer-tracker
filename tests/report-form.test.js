@@ -100,6 +100,13 @@ test('自動入力できるリンクかどうかを、目印の有無で判定�
   }
 });
 
+test('報告済みの月だけ、開き直すまでフォームのボタンを隠す', () => {
+  assert.equal(app.shouldCollapseReportForm('2026-11', false, null), false);
+  assert.equal(app.shouldCollapseReportForm('2026-11', true, null), true);
+  assert.equal(app.shouldCollapseReportForm('2026-11', true, '2026-11'), false);
+  assert.equal(app.shouldCollapseReportForm('2026-11', true, '2026-10'), true);
+});
+
 test('未登録、または保存値が壊れている場合は未設定として扱う', () => {
   assert.equal(app.loadReportFormUrl(), '');
   assert.equal(load({ vt_report_form_url: 'javascript:alert(1)' }).loadReportFormUrl(), '');

@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 2026-12-31 - report-form-3
+
+### Changed
+
+- 報告フォームのリンクを登録した端末で、報告済みの月は「◯月は報告済みです」と表示し、備考欄とフォームのボタンを隠すように変更。「再度報告する際はこちら」を押すと表示される。保存データの変更はなし。
+- `index.html` のJSバージョンクエリ、`js/app.js` 内の `APP_VERSION` / `VT_APP_BUILD` / `VT_APP_VERSION_LABEL`、`sw.js` の `CACHE_VERSION` / `APP_SHELL` を `20261231-2` に同期。
+
 ## 2026-12-31 - report-form-2
 
 ### Added

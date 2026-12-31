@@ -1,6 +1,6 @@
 // ==== storage.js ====
 const CAT_LABEL = { main: '野外奉仕', other: 'その他の奉仕' };
-const APP_VERSION = '2026.12.31.1';
+const APP_VERSION = '2026.12.31.2';
 const BACKUP_SCHEMA_VERSION = 2;
 const SESSION_NORMALIZED_VERSION = 2;
 const VISIT_COUNT_ENABLED_KEY = 'vt_visit_count_enabled';
@@ -550,6 +550,8 @@ const REPORT_PLACEHOLDERS = ['month', 'main', 'lessons', 'memo', 'name', 'role',
 
 // 備考の下書き（月ごと）。保存はせず、アプリを閉じるまで保持する
 const reportMemoDrafts = {};
+// 報告済みの月で「再度報告する際はこちら」を押した月。フォームを開くと元に戻す
+var reportReopenedMonth = null;
 
 // 使えるリンクなら { url }、使えないなら { error } を返す
 function checkReportFormUrl(text) {
@@ -635,12 +637,29 @@ function onReportMemoInput(value) {
   reportMemoDrafts[state.selectedMonth] = value;
 }
 
+// 報告済みの月は、もう一度開く操作をするまでフォームのボタンを隠す
+function shouldCollapseReportForm(monthKey, reported, reopenedMonth) {
+  return reported && reopenedMonth !== monthKey;
+}
+
+function reopenReportForm() {
+  reportReopenedMonth = state.selectedMonth;
+  renderReportFormCard();
+}
+
 function renderReportFormCard() {
   const area = document.getElementById('report-form-area');
   if (!area) return;
   const template = loadReportFormUrl();
   area.style.display = template ? 'block' : 'none';
   if (!template) return;
+  const reported = isReported(state.selectedMonth);
+  if (!reported) reportReopenedMonth = null;
+  const collapsed = shouldCollapseReportForm(state.selectedMonth, reported, reportReopenedMonth);
+  document.getElementById('report-form-done').style.display = collapsed ? 'block' : 'none';
+  document.getElementById('report-form-body').style.display = collapsed ? 'none' : 'block';
+  document.getElementById('report-form-done-text').textContent = monthShortLabel(state.selectedMonth) + 'は報告済みです';
+  document.getElementById('report-form-note').style.display = reported ? 'none' : 'block';
   document.getElementById('report-memo-row').style.display = reportFormUsesMemo(template) ? 'block' : 'none';
   document.getElementById('report-memo-input').value = currentReportMemo(state.selectedMonth);
   document.getElementById('report-form-open-btn').textContent = monthShortLabel(state.selectedMonth) + 'の報告フォームを開く';
@@ -659,6 +678,8 @@ function openReportForm() {
     profile: loadReportProfile()
   });
   window.open(fillReportFormUrl(template, values), '_blank', 'noopener,noreferrer');
+  reportReopenedMonth = null;
+  renderReportFormCard();
 }
 
 function renderReportFormSettings() {
@@ -1418,14 +1439,14 @@ Object.assign(window, {
   changeSelectedMonth, saveLessonCount, markReportDone, unmarkReportDone, openPendingReport, snoozeReportNotice,
   saveGoal, saveAnnualGoal, showTab, hideGoalBanner,
   applyUpdateNow, dismissUpdateBanner, onVisitCountToggle,
-  onReportMemoInput, openReportForm, saveReportFormSettings, removeReportFormUrl,
+  onReportMemoInput, openReportForm, reopenReportForm, saveReportFormSettings, removeReportFormUrl,
   deductRows
 });
 
 // ==== app-version.js ====
 // 次回以降の更新では、まずこの2つだけを変更する。
-window.VT_APP_BUILD = '20261231-1';
-window.VT_APP_VERSION_LABEL = '2026.12.31.1';
+window.VT_APP_BUILD = '20261231-2';
+window.VT_APP_VERSION_LABEL = '2026.12.31.2';
 
 // ==== carryover-update.js ====
 // volunteer-tracker carryover + robust update patch
